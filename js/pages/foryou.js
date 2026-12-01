@@ -75,6 +75,7 @@ export function ForYouPage() {
   const fits = `${fit.length} thing${fit.length===1?' fits':'s fit'}`;
 
   return html`<div class="page page-foryou">
+    ${!filtering && html`<${PlanTeaser}/>`}
     <header class=${`hero hero-foryou ${filtering ? 'is-filtered' : ''}`}>
       <img class="sky-art" src=${skyArt(day.part)} alt=""/>
       <h1 class=${filtering ? 'headline-filtered' : ''}>${filtering ? summary : `${day.greeting}${s.user ? `${day.part === 'night' ? '' : ','} ${s.user.name.split(' ')[0]}` : ''}`}</h1>
@@ -86,7 +87,6 @@ export function ForYouPage() {
     <${MapKey} filters=${filters} events=${base} onChange=${change}/>
     <${FilterBar} filters=${filters} events=${base} onChange=${change}/>
     <${ActiveFilters} filters=${filters} onChange=${change} onClear=${clear}/>
-    ${describeFilters(filters).length === 0 && html`<${PlanTeaser}/>`}
 
     ${noneFit ? html`<${Relax} filters=${filters} events=${base} onChange=${change} onClear=${clear}/>` : html`
       ${!filtering && html`<${Rail} title=${moment.title} sub=${moment.sub} events=${moment.events} cardProps=${place}/>`}

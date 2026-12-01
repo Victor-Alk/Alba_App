@@ -129,3 +129,6 @@ button.ft-blank { padding-block: .2em; }
   .ft-option { min-height: 62px; padding: 9px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .ft-reveal .ft-pick-lead { animation: none; } }
+
+/* The plan teaser sits at the very top of Explore and For You. */
+.page > .ft-teaser { margin: 4px 0 16px; }

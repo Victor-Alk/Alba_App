@@ -137,6 +137,7 @@ export function ExplorePage() {
   }
 
   return html`<div class="page page-explore">
+    ${!filtering && html`<${PlanTeaser}/>`}
     <header class="hero hero-explore"><div class="hero-title"><div><h1>${day.ask}</h1><p>Search events, places and moods in ${CITY.name}.</p></div>
         <span class="sky-window" aria-hidden="true"><img src=${skyArt(day.part)} alt=""/></span></div>
       <div class="search-wrap">
@@ -180,7 +181,6 @@ export function ExplorePage() {
     </div>
 
     ${!filtering && html`
-      <${PlanTeaser}/>
       <section class="ideas"><header class="section-head"><div><h2>Where to start</h2><p>Tap one and the map and list follow.</p></div></header>
         <${RailTrack} label="Where to start">${IDEAS.map(i => ({ ...i, n:count(i.patch) })).filter(i => i.n > 0).map(i => html`<button type="button" class="idea" key=${i.id} onClick=${() => useIdea(i)}>
           <img src=${artFor({ id:'idea-'+i.id, title:i.art, categories:[] })} alt="" loading="lazy"/>
