@@ -1,5 +1,6 @@
 // All events and organisers here are INVENTED sample data for the demo.
-export const MOODS = ['Intimate','Vibrant','Relaxed','Energetic','Cozy','Lively','Sophisticated','Casual','Eclectic','Chill'];
+export const MOODS = ['Intimate','Vibrant','Relaxed','Energetic','Cozy','Lively','Sophisticated','Casual','Eclectic','Chill',
+  'Social','Date night','Late night','Slow Sunday','Hidden gem'];
 export const VIBE_INTENTS = [
   { id:'lively', label:'Somewhere lively', icon:'flame', moods:['Vibrant','Lively','Energetic'] },
   { id:'low-key', label:'Something low-key', icon:'leaf', moods:['Chill','Relaxed','Casual'] },
@@ -7,7 +8,8 @@ export const VIBE_INTENTS = [
   { id:'dressed-up', label:'A bit dressed up', icon:'sparkles', moods:['Sophisticated','Intimate'] },
   { id:'unexpected', label:'Something unexpected', icon:'compass', moods:['Eclectic','Vibrant'] },
 ];
-export const CATEGORIES = ['Live Music','Nightlife','Outdoors','Food & Drink','Arts & Culture','Wellness','Workshops','Networking'];
+export const CATEGORIES = ['Live Music','Nightlife','Outdoors','Food & Drink','Arts & Culture','Wellness','Workshops','Networking',
+  'Markets','Theatre','Film & Talks','Sport'];
 export const AUDIENCES = [
   {id:'solo',label:'Solo-friendly'},{id:'family',label:'Family-friendly'},{id:'groups',label:'Good for groups'},
   {id:'beginners',label:'No experience needed'},{id:'pet',label:'Pet-friendly'},{id:'muslim',label:'Muslim-friendly'},
@@ -45,7 +47,9 @@ function ev(id,title,hook,about,categories,moods,audiences,hood,venue,offset,tim
   return { id,title,hook,about,categories,moods,audiences,neighbourhood:hood,venue,
     lat:n.lat + ((k%13)-6)*0.0009, lng:n.lng + ((k%11)-5)*0.0009,
     date:inDays(offset), time, price, priceType: price ? 'paid' : 'free', capacity, going, organizer, popularity,
-    highlights, visibility:'public', status:'live', views:popularity*17, saves:Math.round(popularity*1.3), shares:Math.round(popularity/4), ...extra };
+    highlights, visibility:'public', status:'live',
+    ticketUrl: price ? `https://example.com/tickets/${id}` : '',
+    paymentDetails: price ? 'Demo only: the organiser’s payment instructions would appear here. Do not send money.' : '', views:popularity*17, saves:Math.round(popularity*1.3), shares:Math.round(popularity/4), ...extra };
 }
 
 export const SAMPLE_EVENTS = [
@@ -66,6 +70,13 @@ export const SAMPLE_EVENTS = [
   ev('tigoni-tea-ride','Tigoni Tea Country Ride','Cool air, green hills, a long tea at the end.','A guided ride through tea country on quiet tracks. Bikes can be hired.',['Outdoors'],['Energetic','Chill'],['groups'],'Tigoni','Tigoni trailhead',10,'08:00',2500,16,8,'green-steps',60,[hi('leaf','About 22 km','Some hills'),hi('coffee','Tea at the end','Included')]),
   ev('gallery-late','Quiet Gallery Late','Good lighting, and nobody rushing you out.','The gallery stays open into the evening with a short artist talk and plenty of space to look.',['Arts & Culture'],['Sophisticated','Chill','Intimate'],['solo','muslim'],'Lavington','A Lavington gallery house',8,'17:30',0,50,18,'clay-and-co',53,[hi('mic','Artist talk','20 minutes')]),
 ];
+
+// Extra moods and categories on a few samples, so the demo shows how the filter map grows.
+const EXTRA = { 'afrobeats-dim-lights':{moods:['Late night']}, 'long-table-sunday':{moods:['Social','Slow Sunday']},
+  'founders-coffee':{moods:['Social']}, 'open-mic-cbd':{moods:['Social','Hidden gem']}, 'salsa-first-steps':{moods:['Social']},
+  'rooftop-supper-club':{moods:['Date night']}, 'golden-hour-jazz':{moods:['Date night']},
+  'vinyl-listening-night':{moods:['Hidden gem']}, 'family-market-day':{categories:['Markets']} };
+for (const e of SAMPLE_EVENTS) for (const [k,v] of Object.entries(EXTRA[e.id] || {})) e[k] = [...e[k], ...v];
 
 // Sample guests used by the organiser guest list.
 export const SAMPLE_GUESTS = ['Amani K.','Baraka O.','Chao M.','Dalia H.','Imani W.','Jomo N.','Kerubo A.','Lulu S.','Makena T.','Omar F.','Pendo R.','Zawadi L.'];

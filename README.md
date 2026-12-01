@@ -2,7 +2,7 @@
 
 A preview of City Atlas, an app idea for finding things worth showing up for in Nairobi.
 
-**This is a demo.** Events, hosts, guests, figures and tickets are made up. Nothing is booked, no payment is taken, and what you type stays in your browser.
+**This is a demo.** Events, hosts, guests, figures and tickets are made up. The **places** are real venues found through desk research and not checked in person. Nothing is booked, no payment is taken, and what you type stays in your browser.
 
 ## What you can try
 - Explore: phrase search, filters, mood shortcuts, and a map with price pins
@@ -23,3 +23,9 @@ Preact + htm (MIT), Leaflet (BSD-2-Clause), qrcode-generator (MIT), map data © 
 
 ## Rights
 No open-source licence is granted for the City Atlas name, wordmark, text, artwork or app code. All rights reserved.
+
+## Places data
+`js/places-data.js` includes OpenStreetMap data, © OpenStreetMap contributors. The places dataset is made available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). This applies to that dataset only.
+
+## Backend (not yet connected)
+`backend/` holds the Supabase database migrations, tests and setup guides (start with `backend/docs/connect_server.md`). `database/schema.sql` is the places schema. The public demo runs without any server.

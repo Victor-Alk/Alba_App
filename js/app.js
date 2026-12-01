@@ -1,21 +1,39 @@
-import { html, render, useEffect } from './lib.js';
-import { useRoute } from './router.js';
-import { useStore } from './store.js';
+import { html, render, useEffect, useRef } from './lib.js';
+import { useRoute, parse } from './router.js';
+import { useStore, getEvent } from './store.js';
 import { Icon, Toaster, EmptyState } from './ui.js';
-import { ExplorePage, showCategory } from './pages/explore.js';
+import { ExplorePage } from './pages/explore.js';
 import { ForYouPage, CollectionPage } from './pages/foryou.js';
 import { EventPage } from './pages/event.js';
 import { MyEventsPage } from './pages/myevents.js';
 import { AccountPage, EditProfilePage, PreferencesPage, SettingsPage, PrivacyPage, SignInPage, NotificationsPage, TermsPage } from './pages/account.js';
+import { PlacesPage, PlacePage } from './pages/places.js';
 import { OrganizerPage, ScannerPage, PublicOrganizerPage, AdminPage } from './pages/organizer.js';
 
-const NAV = [['/','Explore','map'],['/for-you','For You','sparkles'],['/my-events','My Events','calendar']];
+// Tab order follows the spec: For You sits to the left of Explore. Explore still opens first.
+const NAV = [['/for-you','For You','sparkles'],['/','Explore','map'],['/places','Places','pin'],['/my-events','My Events','calendar']];
+
+// Going back from an event should land where you were in the list.
+// Registered before the router's own listener, so the old page is still on screen when we read it.
+const scrollMemory = new Map();
+history.scrollRestoration = 'manual';
+let here = parse().path;
+addEventListener('hashchange', () => { scrollMemory.set(here, scrollY); here = parse().path; });
+
+const TITLES = { '':'Explore', 'for-you':'For You', 'my-events':'My Events', places:'Places', account:'Account', notifications:'Notifications', organizer:'Organise', signin:'Sign in', terms:'Terms', scan:'Scan tickets', host:'Host', admin:'Admin' };
+function pageTitle({ parts }) {
+  const [a = '', b] = parts;
+  const name = a === 'event' ? getEvent(b)?.title : a === 'place' ? b?.replace(/-/g, ' ') : a === 'collection' ? b : TITLES[a];
+  return `${name || 'City Atlas'} · City Atlas (demo)`;
+}
 
 function view({ parts, query }) {
   const [a,b] = parts;
   if (!a) return html`<${ExplorePage}/>`;
   if (a==='for-you') return html`<${ForYouPage}/>`;
   if (a==='my-events') return html`<${MyEventsPage}/>`;
+  if (a==='places') return html`<${PlacesPage} key=${query.q || ''} query=${query}/>`;
+  if (a==='place') return html`<${PlacePage} key=${b} id=${b}/>`;
   if (a==='event') return html`<${EventPage} key=${b} id=${b}/>`;
   if (a==='collection') return html`<${CollectionPage} name=${b}/>`;
   if (a==='account') { const P = { edit:EditProfilePage, preferences:PreferencesPage, notifications:SettingsPage, privacy:PrivacyPage }[b] || AccountPage; return html`<${P}/>`; }
@@ -32,7 +50,14 @@ function view({ parts, query }) {
 function App() {
   const route = useRoute(); const s = useStore();
   const current = '/' + (route.parts[0] || '');
-  useEffect(() => { scrollTo(0,0); }, [route.path]);
+  const previous = useRef(null);
+  useEffect(() => {
+    const from = previous.current; previous.current = route.path;
+    document.title = pageTitle(route);
+    // Restore only when coming back from an event to a list; everything else starts at the top.
+    const returning = from?.startsWith('/event/') && !route.path.startsWith('/event/') && scrollMemory.has(route.path);
+    scrollTo(0, returning ? scrollMemory.get(route.path) : 0); // the new page is already in the DOM here
+  }, [route.path]);
   const unread = s.notifications.filter(n => !n.read).length;
   const links = NAV.map(([to,label,icon]) => html`<a href=${'#'+to} class=${current===to?'nav-item on':'nav-item'} aria-current=${current===to?'page':null}><${Icon} name=${icon}/><span>${label}</span></a>`);
   const organizer = s.organizer && html`<a href="#/organizer" class=${current==='/organizer'?'nav-item on':'nav-item'}><${Icon} name="chart"/><span>Organise</span></a>`;
@@ -48,7 +73,7 @@ function App() {
     </aside>
     <header class="topbar"><a href="#/" class="brand"><img src="./assets/wordmark.svg" alt="City Atlas" width="118"/></a>
       <div><a class="icon-btn" href="#/notifications" aria-label=${`Notifications, ${unread} unread`}><${Icon} name="bell"/>${unread>0 && html`<span class="count-dot">${unread}</span>`}</a><a class="icon-btn" href="#/account" aria-label="Account"><${Icon} name="user"/></a></div></header>
-    <main id="main" tabindex="-1"><div class="demo-banner">Demo preview. Events, hosts and tickets are made up. Anything you enter stays in this browser.</div>${view(route)}</main>
+    <main id="main" tabindex="-1"><div class="demo-banner">Demo preview. Events, hosts and tickets are made up. Places are real, from unchecked desk research. Anything you enter stays in this browser.</div>${view(route)}</main>
     <nav class="bottom-nav" aria-label="Main navigation">${links}${organizer}</nav>
     <${Toaster}/>
   </div>`;

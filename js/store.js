@@ -6,6 +6,7 @@ const KEY = 'cityatlas.demo.v1';
 const initial = () => ({
   user: null,                 // {name, city, bio}
   saved: [],                  // event ids
+  savedPlaces: [],            // place ids
   rsvps: {},                  // id -> {code, status:'going'|'cancelled'|'used', guests, at}
   prefs: { moods: [], categories: [], freeOnly: false, openToNew: true },
   settings: { inApp:true, rsvpEmails:true, eventUpdates:true, digest:false, profileVisible:true },
@@ -34,7 +35,9 @@ export function useStore() {
 
 // ---- selectors
 export const allEvents = (s=state) => [...SAMPLE_EVENTS, ...s.created];
-export const publicEvents = (s=state) => allEvents(s).filter(e => e.status === 'live' && e.visibility === 'public');
+// Only reviewed events are public. Events without a review status are the built-in samples.
+export const isApproved = e => !e.reviewStatus || e.reviewStatus === 'approved';
+export const publicEvents = (s=state) => allEvents(s).filter(e => e.status === 'live' && e.visibility === 'public' && isApproved(e));
 export const upcoming = list => list.filter(e => e.date >= isoDate(new Date())).sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
 export const getEvent = (id, s=state) => allEvents(s).find(e => e.id === id);
 export const getOrganizer = (handle, s=state) =>

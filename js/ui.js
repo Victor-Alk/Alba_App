@@ -2,6 +2,7 @@
 import { html, useState, useEffect, useRef } from './lib.js';
 import { useStore, toggleSaved } from './store.js';
 import { dayLabel, timeLabel, priceLabel } from './format.js';
+import { isoDate } from './data.js';
 import { artFor } from './art.js';
 import { go, back } from './router.js';
 
@@ -36,18 +37,43 @@ const P = {
   trash:'M4 7h16M10 7V4h4v3m-8 0 1 14h10l1-14', share:'M12 15V3m-5 5 5-5 5 5M5 13v7h14v-7',
   download:'M12 3v12m-5-5 5 5 5-5M5 21h14', eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
   shield:'M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6l-8-3Z', logout:'M14 4H5v16h9m-4-8h11m-4-4 4 4-4 4',
+  external:'M14 4h6v6m0-6-9 9M19 14v6H4V5h6',
+  locate:'M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Zm0-16v4m0 12v4M2 12h4m12 0h4', navigate:'M21 3 3 10.500l7.500 3 3 7.500L21 3Z',
+  expand:'M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7', shrink:'M20 10h-6V4m0 6 7-7M4 14h6v6m0-6-7 7', info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-10v6m0-9.500h.01',
 };
 export function Icon({ name, size=20, fill=false, cls='' }) {
   return html`<svg class=${'icon '+cls} width=${size} height=${size} viewBox="0 0 24 24" fill=${fill?'currentColor':'none'} stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${P[name]||P.sparkles}/></svg>`;
 }
 
 let pushToast = () => {};
-export const toast = msg => pushToast(msg);
+// toast('Saved') or toast('Hidden', { label:'Undo', onClick }) for a reversible action.
+export const toast = (msg, action) => pushToast(msg, action);
 export function Toaster() {
-  const [msg, set] = useState(null);
-  useEffect(() => { let t; pushToast = m => { set(m); clearTimeout(t); t = setTimeout(() => set(null), 3200); }; }, []);
-  return html`<div class="toast-wrap" role="status" aria-live="polite">${msg && html`<div class="toast">${msg}</div>`}</div>`;
+  const [item, set] = useState(null);
+  useEffect(() => { let t; pushToast = (msg, action) => { set({ msg, action }); clearTimeout(t); t = setTimeout(() => set(null), action ? 8000 : 3200); }; }, []);
+  return html`<div class="toast-wrap" role="status" aria-live="polite">${item && html`<div class="toast">${item.msg}
+    ${item.action && html`<button type="button" class="toast-action" onClick=${() => { item.action.onClick(); set(null); }}>${item.action.label}</button>`}</div>`}</div>`;
 }
+
+export function useMedia(query) {
+  const [on, set] = useState(() => matchMedia(query).matches);
+  useEffect(() => { const m = matchMedia(query), f = () => set(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [query]);
+  return on;
+}
+export const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+// When it is, in the words you would use. States facts only: no countdowns.
+export function whenLabel(e, now = new Date()) {
+  const today = isoDate(now), time = timeLabel(e.time);
+  if (e.date === today) {
+    const [h, m] = e.time.split(':').map(Number);
+    if (h * 60 + m < now.getHours() * 60 + now.getMinutes()) return `Today · started ${time}`;
+    return `${h >= 17 ? 'Tonight' : 'Today'} · ${time}`;
+  }
+  if (e.date < today) return `Past · ${dayLabel(e.date)}`;
+  return `${dayLabel(e.date)} · ${time}`;
+}
+export const directionsUrl = e => `https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lng}`;
 
 export function HeartButton({ id, cls='' }) {
   const s = useStore(); const on = s.saved.includes(id);
@@ -59,27 +85,52 @@ export function HeartButton({ id, cls='' }) {
 export const eventImage = e => e.image || artFor(e);
 
 // variant: 'tall' (grid/rail card) | 'row' (list row)
-export function EventCard({ event:e, variant='tall', active=false, onHover }) {
+// Optional: distance (text), reason (why it is suggested), note (a labelled fact), onDismiss ("Not for me").
+export function EventCard({ event:e, variant='tall', active=false, onHover, distance, reason, note, onDismiss }) {
   return html`<article class=${`card card-${variant} ${active?'is-active':''}`} onMouseEnter=${onHover} onfocusin=${onHover}>
-    <a class="card-link" href=${'#/event/'+e.id} aria-label=${e.title}></a>
+    <a class="card-link" href=${'#/event/'+e.id} aria-label=${`${e.title}, ${whenLabel(e)}, ${e.neighbourhood}, ${priceLabel(e)}`}></a>
     <div class="card-media">
       <img src=${eventImage(e)} alt="" loading="lazy"/>
       <div class="card-tags">${e.categories.slice(0,2).map(c => html`<span class="tag">${c}</span>`)}</div>
       <${HeartButton} id=${e.id} cls="card-heart"/>
     </div>
     <div class="card-body">
+      <p class="card-when">${whenLabel(e)}</p>
       <h3 class="card-title">${e.title}</h3>
       <p class="card-hook">${e.hook}</p>
-      <p class="card-meta"><span>${e.neighbourhood}</span><span>${dayLabel(e.date)} ${timeLabel(e.time)}</span><strong>${priceLabel(e)}</strong></p>
+      <p class="card-meta"><span>${e.neighbourhood}${distance ? ' · ' + distance : ''}</span><strong>${priceLabel(e)}</strong></p>
+      ${note && html`<p class="card-note"><${Icon} name="users" size=${14}/>${note}</p>`}
+      ${reason && html`<p class="card-why"><b>Why this</b> ${reason}</p>`}
+      ${onDismiss && html`<button type="button" class="card-dismiss" aria-label=${`Not for me: hide ${e.title}`} onClick=${() => onDismiss(e)}>Not for me</button>`}
     </div>
   </article>`;
 }
 
-export function Rail({ title, sub, events, more }) {
+// A sideways row. Touch devices swipe; pointer users also get arrow buttons when there is more to see.
+export function RailTrack({ children, label }) {
+  const el = useRef(null);
+  const [edge, setEdge] = useState({ left:false, right:false });
+  const measure = () => {
+    const t = el.current; if (!t) return;
+    const next = { left:t.scrollLeft > 8, right:t.scrollLeft + t.clientWidth < t.scrollWidth - 8 };
+    setEdge(p => p.left === next.left && p.right === next.right ? p : next);
+  };
+  useEffect(() => { const ro = new ResizeObserver(measure); ro.observe(el.current); return () => ro.disconnect(); }, []);
+  useEffect(measure);
+  const move = dir => el.current.scrollBy({ left:dir * el.current.clientWidth * .8, behavior:smooth() });
+  return html`<div class="rail-wrap">
+    <div class="rail-track" ref=${el} onScroll=${measure}>${children}</div>
+    ${edge.left && html`<button type="button" class="rail-arrow prev" aria-label=${'Scroll back: ' + label} onClick=${() => move(-1)}><${Icon} name="left"/></button>`}
+    ${edge.right && html`<button type="button" class="rail-arrow next" aria-label=${'Scroll for more: ' + label} onClick=${() => move(1)}><${Icon} name="right"/></button>`}
+  </div>`;
+}
+
+// cardProps(event) can add distance, reason, note or onDismiss to each card.
+export function Rail({ title, sub, events, more, onMore, badge, cardProps }) {
   if (!events.length) return null;
   return html`<section class="rail">
-    <header class="section-head"><div><h2>${title}</h2>${sub && html`<p>${sub}</p>`}</div>${more && html`<a class="link-more" href=${more}>See all <${Icon} name="right" size=${14}/></a>`}</header>
-    <div class="rail-track">${events.map(e => html`<${EventCard} key=${e.id} event=${e}/>`)}</div>
+    <header class="section-head"><div><h2>${title}${badge && html` <span class="badge badge-sample">${badge}</span>`}</h2>${sub && html`<p>${sub}</p>`}</div>${more && html`<a class="link-more" href=${more} onClick=${onMore} aria-label=${'See all: ' + title}>See all <${Icon} name="right" size=${14}/></a>`}</header>
+    <${RailTrack} label=${title}>${events.map(e => html`<${EventCard} key=${e.id} event=${e} ...${cardProps ? cardProps(e) : {}}/>`)}<//>
   </section>`;
 }
 

@@ -413,6 +413,7 @@ const BY_CATEGORY = {
   'Live Music': ['rooftop', 'vinyl', 'mic'], 'Nightlife': ['club', 'dance'], 'Outdoors': ['forest', 'ridge', 'tea'],
   'Food & Drink': ['table', 'coffee', 'market'], 'Arts & Culture': ['gallery', 'mural'], 'Wellness': ['yoga', 'forest'],
   'Workshops': ['studio', 'pottery'], 'Networking': ['coffee', 'rooftop'],
+  'Markets': ['market'], 'Theatre': ['mic', 'gallery'], 'Film & Talks': ['mic', 'gallery'], 'Sport': ['ridge', 'forest'],
 };
 function sceneFor(title, categories, seed) {
   const hit = BY_WORDS.find(([re]) => re.test(title));
