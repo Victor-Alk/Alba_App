@@ -246,9 +246,10 @@ export function validateEvent(f, { mode, orgStatus, now = new Date(), previousSt
   return out;
 }
 
-// A change that must be checked again: where people are sent, or how they are told to pay.
-export const isMaterialChange = (before, after) =>
-  (before.ticketUrl || '') !== (after.ticketUrl || '') || (before.paymentDetails || '') !== (after.paymentDetails || '');
+// A change that must be checked again: what people are told, when and where, the price,
+// the picture, where they are sent and how they are told to pay.
+const REVIEWED = ['title','hook','about','date','time','venue','neighbourhood','price','priceType','image','ticketUrl','paymentDetails'];
+export const isMaterialChange = (before, after) => REVIEWED.some(k => (before[k] || '') !== (after[k] || ''));
 
 // Builds the stored event. Every field other pages read gets a safe value; the ones a draft has not
 // filled in are listed in "unset" so the organiser still sees them as blank.

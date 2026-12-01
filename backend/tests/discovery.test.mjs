@@ -269,6 +269,7 @@ await test('sorting: nearest, tonight first, relevance; paging keeps the total',
 });
 await test('the search index follows edits to an event and its tags', async () => {
   await db.query(`update public.events set title='Pottery and Kiln Morning' where id=$1`, [E.pottery]);
+  await db.query(`update public.events set review_status='approved' where id=$1`, [E.pottery]); // a new title is reviewed again
   assert.deepEqual(keys(await search({ p_q: 'kiln' })), ['pottery']);
   await db.query(`update public.event_categories set category='Wellness' where event_id=$1`, [E.pottery]);
   assert.deepEqual(keys(await search({ p_q: 'wellness pottery' })), ['pottery'], 'the new tag is a phrase filter straight away');

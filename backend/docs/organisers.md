@@ -215,3 +215,6 @@ node backend/tests/organisers_frontend.test.mjs
 differs by design: it lists the functions visitors may run under 002 alone, and 003 adds search and feed functions.
 PGlite is a single connection, so races (publish against suspend, parallel uploads, parallel claims) are protected by
 locks that no test exercises.
+
+## Re-review after edits (updated 1 December 2026)
+For an untrusted organiser, an approved live event returns to review when its title, hook, description, start time, venue, neighbourhood, price type, price, ticket link or payment details change (the app also treats a new picture this way). This replaces any earlier statement that only ticket and payment edits do so. **Still not covered in the database:** changes to categories, moods, audiences and gallery media.

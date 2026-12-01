@@ -10,7 +10,11 @@ import { useNear, distanceLabel } from '../near.js';
 import { back, go } from '../router.js';
 import { TicketSheet, downloadIcs } from '../ticket.js';
 import { showCategory } from './explore.js';
+import { CITY } from '../city.js';
+import { offeredMap, eventHasTag } from '../taxonomy.js';
+import { KeyPin } from '../mapkey.js';
 import { ReportButton } from '../report.js';
+import { MakeADayButton } from '../features/outing.js';
 
 function Fact({ icon, label, value, sub }) {
   return html`<div class="fact"><${Icon} name=${icon} size=${18}/><dt>${label}</dt><dd><b>${value}</b>${sub && html`<span>${sub}</span>`}</dd></div>`;
@@ -77,6 +81,8 @@ export function EventPage({ id }) {
   const goodFor = AUDIENCES.filter(a => e.audiences.includes(a.id)).map(a => a.label);
   const dist = distanceLabel(near.origin, e);
   const live = upcoming(publicEvents(s)).filter(x => x.id !== e.id);
+  // Where this event sits on the map key.
+  const onKey = offeredMap([e]).map(c => ({ ...c, mine:c.tags.filter(t => eventHasTag(e, t)) })).filter(c => c.mine.length);
   const related = live.filter(x => x.categories.some(c => e.categories.includes(c))).slice(0,8);
   const sameDay = live.filter(x => x.date === e.date && !related.includes(x)).sort((a,b) => distanceKm(e,a) - distanceKm(e,b)).slice(0,6);
   const when = `${dayLabel(e.date)} · ${timeLabel(e.time)}`;
@@ -104,6 +110,7 @@ export function EventPage({ id }) {
         <a class="btn btn-primary" href=${directionsUrl(e)} target="_blank" rel="noopener"><${Icon} name="navigate" size=${17}/>Directions<span class="sr-only"> (opens Google Maps)</span></a>
         ${!past && html`<button type="button" class="btn btn-secondary" onClick=${() => downloadIcs(e)}><${Icon} name="calendar" size=${17}/>Add to calendar</button>`}
         <button type="button" class="btn btn-secondary" onClick=${share}><${Icon} name="share" size=${17}/>Send to a friend</button>
+        ${!past && e.status === 'live' && isApproved(e) && html`<${MakeADayButton} eventId=${e.id}/>`}
       </div>
     </section>
 
@@ -111,9 +118,10 @@ export function EventPage({ id }) {
       <div class="event-main">
         <section class="panel"><h2>About the experience</h2><p class="lead">${e.about}</p></section>
         ${e.highlights?.length>0 && html`<section><h2>What to expect</h2><div class="grid-2">${e.highlights.map(h => html`<div class="highlight"><${Icon} name=${h.icon}/><div><b>${h.title}</b><span>${h.text}</span></div></div>`)}</div></section>`}
-        <section><h2>What it’s like</h2><div class="chip-row wrap">${e.moods.map(m => html`<span class="mood-chip"><${Icon} name="sparkles" size=${14}/>${m}</span>`)}</div></section>
+        <section><h2>What it’s like</h2><div class="chip-row wrap">${e.moods.map(m => html`<span class="mood-chip"><${Icon} name="sparkles" size=${14}/>${m}</span>`)}</div>
+          ${onKey.length > 0 && html`<ul class="key-legend" aria-label="On the map key">${onKey.map(c => html`<li key=${c.id}><${KeyPin} cluster=${c}/><span><b>${c.label}</b><small>${c.mine.map(t => t.label).join(', ')}</small></span></li>`)}</ul>`}</section>
         <section class="where"><h2>Where it is</h2>
-          <p><b>${e.venue}</b>, ${e.neighbourhood}, Nairobi</p>
+          <p><b>${e.venue}</b>, ${e.neighbourhood}, ${CITY.name}</p>
           <div class="mini-map"><${EventMap} events=${pin} activeId=${e.id} mini=${true}/></div>
           <p class="where-foot"><small>The pin is approximate in this demo. Check the address before you set off.</small><a class="link-more" href=${directionsUrl(e)} target="_blank" rel="noopener">Get directions <${Icon} name="right" size=${14}/></a></p></section>
         ${org && html`<section class="organizer-card"><div class="avatar">${org.name.slice(0,1)}</div><div><b>${org.name}</b><span>Hosting since ${org.since}</span></div><a class="btn btn-secondary" href=${'#/host/'+org.handle}>View host</a></section>`}

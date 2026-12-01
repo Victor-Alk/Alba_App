@@ -2,8 +2,9 @@
 import { html, useEffect, useRef } from './lib.js';
 import * as L from 'https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js';
 import { priceLabel } from './format.js';
+import { CITY } from './city.js';
 
-export const CITY_VIEW = { lat:-1.2735, lng:36.8, zoom:12 };
+export const CITY_VIEW = CITY.view;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // `mini` is a still locator map for one event: no dragging, so it never traps page scrolling.

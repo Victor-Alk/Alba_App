@@ -359,6 +359,8 @@ await test('a live event stays complete: edits are allowed, blanking required fi
   await denied(OWNER_A, `select public.set_event_tags($1, array[]::text[], array['Cozy'])`, [liveA], /at least one category/);
   await tag(OWNER_A, liveA, ['Nightlife', 'Nightlife', 'Live Music'], ['Lively'], []);
   assert.equal(await num('select count(*) from public.event_categories where event_id = $1', [liveA]), 2);
+  assert.equal(await reviewOf(liveA), 'pending_review', 'the new title has not been checked yet');
+  await review(liveA);
 });
 
 await test('cancelling is final; a cancelled public event stays visible so people learn it is off', async () => {
@@ -522,8 +524,8 @@ await test('changes requested: private note, hidden from the public, sent back b
 await test('changing the ticket link or payment details sends an approved event back to review, and is logged', async () => {
   for (const [column, value] of [['ticket_url', 'https://new.example.test/pay'], ['payment_details', 'Send to till 999999']]) {
     const ev = await liveEvent(OWNER_A, orgA, { price_type: 'paid', price_kes: 900, ticket_url: 'https://old.example.test/t' });
-    await as(OWNER_A, () => db.query(`update public.events set title = 'Typo fixed' where id = $1`, [ev]));
-    assert.equal(await reviewOf(ev), 'approved', 'an ordinary edit stays approved');
+    await as(OWNER_A, () => db.query(`update public.events set capacity = 31 where id = $1`, [ev]));
+    assert.equal(await reviewOf(ev), 'approved', 'changing capacity stays approved');
     await as(OWNER_A, () => db.query(`update public.events set ${column} = $1 where id = $2`, [value, ev]));
     assert.equal(await reviewOf(ev), 'pending_review', column);
     assert.equal(await sees(null, 'events', 'id = $1', [ev]), 0);
@@ -533,6 +535,16 @@ await test('changing the ticket link or payment details sends an approved event 
   const ev = await liveEvent(OWNER_A, orgA);
   await db.query(`update public.events set ticket_url = 'https://server.example.test' where id = $1`, [ev]);
   assert.equal(await reviewOf(ev), 'pending_review');
+});
+
+await test('changing what people are told sends an approved event back to review', async () => {
+  for (const set of [`title = 'A different night'`, `hook = 'A new hook'`, `about = 'New description'`, `venue = 'Another room'`,
+    `neighbourhood = 'Karen'`, `starts_at = starts_at + interval '1 day', ends_at = null`]) {
+    const ev = await liveEvent(OWNER_A, orgA);
+    await as(OWNER_A, () => db.query(`update public.events set ${set} where id = $1`, [ev]));
+    assert.equal(await reviewOf(ev), 'pending_review', set);
+    await db.query('delete from public.events where id = $1', [ev]);
+  }
 });
 
 await test('an admin can pull an approved event back into changes requested', async () => {

@@ -9,7 +9,12 @@ import { Icon, Chip, EventCard, Rail, RailTrack, EmptyState, eventImage, whenLab
 import { EventMap, CITY_VIEW } from '../map.js';
 import { searchPlaces } from './places.js';
 import { useNear, locate, measureFrom, forgetLocation, distanceLabel, NEAR_MESSAGES } from '../near.js';
-import { artFor } from '../art.js';
+import { artFor, skyArt } from '../art.js';
+import { CITY } from '../city.js';
+import { PlanTeaser } from '../features/plan.js';
+import { useDaypart } from '../daypart.js';
+import { MapKey } from '../mapkey.js';
+import { TasteSheet, needsTaste, skipTaste } from '../taste.js';
 
 let remembered = null; // keeps filters when returning from an event
 let rememberedAll = false; // and whether the full list was open, so Back lands in the same place
@@ -22,6 +27,7 @@ export function showCategory(c) {
 }
 
 const TRIES = ['chill things tonight', 'a date on friday', 'free this weekend', 'solo under 1000', 'jazz in westlands'];
+// The last example names a neighbourhood; neighbourhood names come from data.js.
 
 // Starting points for browsing. Each is only a saved filter from the filter map; `art` picks the poster scene.
 const IDEAS = [
@@ -51,6 +57,8 @@ function NearBar({ near, wanted, onLocate }) {
 export function ExplorePage() {
   const s = useStore();
   const near = useNear();
+  const day = useDaypart();
+  const [tasting, setTasting] = useState(false);
   const [filters, setF] = useState(() => remembered || emptyFilters());
   const [inView, setInView] = useState(null);
   const [activeId, setActive] = useState(null);
@@ -120,9 +128,17 @@ export function ExplorePage() {
     lastDay = e.date;
     return [html`<h3 class="day-head" key=${'day-'+e.date}>${dayHeading(e.date)}</h3>`, row];
   });
+  // First visit only: an offer inside the list, never over it.
+  if (!filtering && rows.length > 2 && needsTaste(s)) {
+    let seen = 0;
+    const at = rows.findIndex(r => r.props?.id?.startsWith('row-') && ++seen === 2);
+    if (at > -1) rows.splice(at + 1, 0, html`<aside class="taste-invite" key="taste-invite" aria-label="Tune For You"><div><b>Make For You yours</b><span>Two quick steps. No account needed.</span></div>
+      <button type="button" class="btn btn-primary btn-sm" onClick=${() => setTasting(true)}>Choose</button><button type="button" class="btn btn-ghost btn-sm" onClick=${skipTaste}>Skip</button></aside>`);
+  }
 
   return html`<div class="page page-explore">
-    <header class="hero"><h1>What are you feeling like?</h1><p>Search events, places and moods in Nairobi. It’s all here.</p>
+    <header class="hero hero-explore"><div class="hero-title"><div><h1>${day.ask}</h1><p>Search events, places and moods in ${CITY.name}.</p></div>
+        <span class="sky-window" aria-hidden="true"><img src=${skyArt(day.part)} alt=""/></span></div>
       <div class="search-wrap">
         <div class="search-row">
           <div class="search"><${Icon} name="search"/><input type="search" enterkeyhint="search" aria-label="Search events" placeholder="Try “chill things tonight”" value=${filters.q} onInput=${e => update({q:e.target.value})} onKeyDown=${e => { if (e.key === 'Enter') { e.target.blur(); jumpToResults(); } }}/>
@@ -132,17 +148,18 @@ export function ExplorePage() {
       </div>
     </header>
 
+    <${MapKey} filters=${filters} events=${inView ? base.filter(inView) : base} cityEvents=${base} onChange=${change}/>
     <${FilterBar} filters=${filters} events=${inView ? base.filter(inView) : base} cityEvents=${base} onChange=${change}
       trailing=${html`<${Chip} icon="locate" on=${wantsNear} onClick=${askedNear ? () => near.origin || useLocation() : toggleNear}>Near me<//>`}/>
 
-    ${filters.q.trim().length > 2 && searchPlaces(filters.q).length > 0 && html`<p class="notice"><a href=${'#/places?q=' + encodeURIComponent(filters.q.trim())}>${searchPlaces(filters.q).length} places also match “${filters.q.trim()}”. See them</a></p>`}
+    ${filters.q.trim().length > 2 && searchPlaces(filters.q).length > 0 && html`<p class="also-places"><a href=${'#/places?q=' + encodeURIComponent(filters.q.trim())}>${searchPlaces(filters.q).length} places also match “${filters.q.trim()}”. See them</a></p>`}
     <div id="results" class="results-block">
       <${ActiveFilters} filters=${filters} onChange=${change} onClear=${clear} extra=${inView ? [{ id:'map', label:'Map area', remove:cityView }] : []}/>
       <div class="explore-split">
         <div class=${`map-panel ${tall?'is-tall':''}`}>
           <${EventMap} events=${results} activeId=${activeId} onSelect=${select} onBounds=${fn => setInView(() => fn)} focus=${focus} me=${near.source==='device' ? near.origin : null}/>
           <label class="area-pill"><${Icon} name="pin" size=${15}/><span class="sr-only">Neighbourhood</span>
-            <select value=${filters.hood} onChange=${e => pickHood(e.target.value)}><option value="any">All of Nairobi</option>${Object.keys(NEIGHBOURHOODS).map(h => html`<option value=${h}>Near ${h}</option>`)}</select></label>
+            <select value=${filters.hood} onChange=${e => pickHood(e.target.value)}><option value="any">All of ${CITY.name}</option>${Object.keys(NEIGHBOURHOODS).map(h => html`<option value=${h}>Near ${h}</option>`)}</select></label>
           <button type="button" class="map-btn map-size" aria-pressed=${tall} onClick=${() => setTall(!tall)}><${Icon} name=${tall?'shrink':'expand'} size=${16}/>${tall?'Smaller map':'Bigger map'}</button>
           ${popup && html`<div class="map-popup"><a href=${'#/event/'+popup.id}><img src=${eventImage(popup)} alt=""/><span><b>${popup.title}</b><small>${whenLabel(popup)} · ${popup.neighbourhood}</small><em>${priceLabel(popup)} · View details</em></span></a>
             <button type="button" class="icon-btn" aria-label="Close map preview" onClick=${() => { setPopup(null); setActive(null); }}><${Icon} name="close" size=${16}/></button></div>`}
@@ -155,7 +172,7 @@ export function ExplorePage() {
             ${rows}
             ${shown.length < visible.length && html`<button type="button" class="btn btn-secondary btn-block" onClick=${() => setShowAll(true)}>Show all ${visible.length}</button>`}
             ${!visible.length && (results.length
-              ? html`<${EmptyState} icon="map" title="Quiet corner of the map right now" text="Try zooming out or checking another day." action="Show all of Nairobi" onClick=${cityView}/>`
+              ? html`<${EmptyState} icon="map" title="Quiet corner of the map right now" text="Try zooming out or checking another day." action=${`Show all of ${CITY.name}`} onClick=${cityView}/>`
               : html`<${Relax} filters=${filters} events=${base} onChange=${change} onClear=${clear}/>`)}
           </div>
         </section>
@@ -163,11 +180,13 @@ export function ExplorePage() {
     </div>
 
     ${!filtering && html`
+      <${PlanTeaser}/>
       <section class="ideas"><header class="section-head"><div><h2>Where to start</h2><p>Tap one and the map and list follow.</p></div></header>
         <${RailTrack} label="Where to start">${IDEAS.map(i => ({ ...i, n:count(i.patch) })).filter(i => i.n > 0).map(i => html`<button type="button" class="idea" key=${i.id} onClick=${() => useIdea(i)}>
           <img src=${artFor({ id:'idea-'+i.id, title:i.art, categories:[] })} alt="" loading="lazy"/>
           <span><b>${i.title}</b><small>${i.sub}</small><em>${i.n} listed</em></span></button>`)}<//>
       </section>
       ${CATEGORIES.map(c => html`<${Rail} key=${c} title=${c} events=${base.filter(e => e.categories.includes(c))} more=${'#/collection/'+encodeURIComponent(c)} cardProps=${e => ({ distance:distanceLabel(near.origin, e) })}/>`)}`}
+    ${tasting && html`<${TasteSheet} events=${base} onClose=${() => setTasting(false)}/>`}
   </div>`;
 }

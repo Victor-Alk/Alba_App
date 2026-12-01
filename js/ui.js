@@ -5,6 +5,13 @@ import { dayLabel, timeLabel, priceLabel } from './format.js';
 import { isoDate } from './data.js';
 import { artFor } from './art.js';
 import { go, back } from './router.js';
+import './daypart.js'; // sets the time-of-day theme as soon as the app loads
+
+// The demo disclosure in one line, with the full wording one tap away.
+export function DemoNote() {
+  return html`<details class="demo-note"><summary><b>Demo:</b> made-up events, unchecked places. <span>More</span></summary>
+    <p>Demo preview. Events, hosts and tickets are made up. Places are real, from unchecked desk research. Anything you enter stays in this browser.</p></details>`;
+}
 
 const P = {
   map:'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14',

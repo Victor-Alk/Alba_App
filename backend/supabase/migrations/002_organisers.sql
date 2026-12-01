@@ -623,10 +623,14 @@ begin
     new.review_status := case when trusted then 'approved' else 'pending_review' end;
   else
     new.published_at := old.published_at;
-    -- A new ticket link or new payment instructions are where fraud would be slipped in, so an
-    -- approved event goes back to review unless the organiser is trusted.
+    -- What people are told (what, when, where, the price, the ticket link, how to pay) is what was
+    -- reviewed, so changing it sends an approved event back to review unless the organiser is trusted.
     if old.status = 'live' and old.review_status = 'approved' and new.review_status = 'approved'
-       and (new.ticket_url, new.payment_details) is distinct from (old.ticket_url, old.payment_details)
+       and (new.title, new.hook, new.about, new.starts_at, new.venue, new.neighbourhood, new.price_type, new.price_kes,
+            new.ticket_url, new.payment_details)
+           is distinct from
+           (old.title, old.hook, old.about, old.starts_at, old.venue, old.neighbourhood, old.price_type, old.price_kes,
+            old.ticket_url, old.payment_details)
        and not exists (select 1 from public.organisers o where o.id = new.organiser_id and o.review_trusted) then
       new.review_status := 'pending_review';
     end if;

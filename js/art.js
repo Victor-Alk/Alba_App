@@ -441,3 +441,34 @@ export function artFor(event) {
   }
   return uri;
 }
+
+// ---------------------------------------------------------------- time-of-day sky
+// A small, city-neutral window of sky for headers: sun or moon, hills, low roofs, one pin.
+// Transparent background, so the stylesheet's sky colour shows through. No landmarks, no text.
+const SKY = {
+  morning:   { orb:'#ffb02e', halo:'#ffd36b', x:128, y:80,  far:'#e3a58a', near:'#2f5b43', roof:'#163422', lit:false },
+  afternoon: { orb:'#ffcf33', halo:'#fff0a8', x:138, y:48,  far:'#8fbcae', near:'#2f6a45', roof:'#163422', lit:false },
+  evening:   { orb:'#ffc978', halo:'#ff9a4d', x:150, y:80,  far:'#6d2c45', near:'#35182f', roof:'#1c0d1d', lit:true },
+  night:     { orb:'#f4f0d6', halo:'#a9b4ff', x:156, y:44,  far:'#252a5c', near:'#141a38', roof:'#0a0e22', lit:true },
+};
+const skyMemo = {};
+export function skyArt(part) {
+  const p = SKY[part] || SKY.evening;
+  if (!skyMemo[part]) {
+    const r = rng(hash('sky-' + part));
+    const night = part === 'night';
+    let s = glow('halo', p.halo, 0.75) + circ(p.x, p.y, 54, 'url(#halo)') + circ(p.x, p.y, 21, p.orb);
+    if (night) s += circ(p.x + 10, p.y - 7, 18, '#1b2150') + speckle(r, 34, 8, 6, 204, 78, '#fdf6d8', 0.6, 1.7, 0.9);
+    if (part === 'evening') s += speckle(r, 10, 20, 8, 180, 40, '#ffe9c4', 0.6, 1.3, 0.8);
+    if (part === 'morning' || part === 'afternoon') s += bird(54, 40, 8, '#33503f') + bird(74, 52, 5, '#33503f');
+    s += path('M0 118C34 88 62 94 92 108S160 84 220 100V150H0Z', p.far, { opacity: 0.9 });
+    s += path('M0 130C46 108 92 138 140 122S196 112 220 120V150H0Z', p.near);
+    [[22, 20, 22], [46, 16, 14], [66, 24, 18]].forEach(([x, w, h]) => {
+      s += rect(x, 150 - h - 6, w, h + 6, p.roof, { rx: 2 });
+      if (p.lit) s += rect(x + 5, 150 - h, 4, 5, '#ffd77d') + rect(x + w - 9, 150 - h + 8, 4, 5, '#ffd77d', { opacity: 0.7 });
+    });
+    s += line('M170 124v-14', '#fffdf6', 2.5) + circ(170, 105, 7, '#b6ff3c', { stroke: p.roof, 'stroke-width': 2 });
+    skyMemo[part] = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 150" preserveAspectRatio="xMaxYMax slice">${s}</svg>`);
+  }
+  return skyMemo[part];
+}

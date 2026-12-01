@@ -1,16 +1,20 @@
 import { html, useState } from '../lib.js';
 import { useStore, setState, publicEvents, upcoming, getEvent } from '../store.js';
 import { isoDate } from '../data.js';
-import { offeredMap } from '../taxonomy.js';
-import { greeting, momentLabel, timeOfDay } from '../format.js';
+import { timeOfDay } from '../format.js';
+import { skyArt } from '../art.js';
+import { useDaypart } from '../daypart.js';
+import { MapKey } from '../mapkey.js';
+import { TasteSheet, needsTaste, skipTaste } from '../taste.js';
 import { emptyFilters, applyFilters, describeFilters, summarise } from '../filters.js';
 import { FilterBar, ActiveFilters, Relax } from '../filterbar.js';
 import { isFreeRsvp } from '../payment.js';
 import { recommend, buildHistory, MIN_GROUP } from '../recommend.js';
 import { useNear, distanceLabel } from '../near.js';
-import { Icon, Rail, Chip, EventCard, EmptyState, PageHeader, toast } from '../ui.js';
+import { Icon, Rail, EventCard, EmptyState, PageHeader, toast } from '../ui.js';
 import { showCategory } from './explore.js';
 import { go } from '../router.js';
+import { PlanTeaser } from '../features/plan.js';
 
 let remembered = null; // keeps your filters when you come back from an event
 
@@ -29,22 +33,6 @@ function momentRow(base, now = new Date()) {
   return { title:'Coming up next', sub:'Nothing more is listed for right now. Here is what follows.', events:base.slice(0, 8) };
 }
 
-// Lets someone with no history say what they like without leaving the page.
-// The words are the filter map's; they are stored as the moods and categories they stand for.
-function TastePicker({ prefs, events, onDone }) {
-  const tags = offeredMap(events).flatMap(c => c.tags).filter(t => t.kind !== 'audience');
-  const isOn = t => t.values.some(v => (prefs[t.field] || []).includes(v));
-  const flip = t => setState(s => {
-    const list = (s.prefs[t.field] || []).filter(v => !t.values.includes(v));
-    return { prefs:{ ...s.prefs, [t.field]: isOn(t) ? list : [...list, ...t.values] } };
-  });
-  const chosen = tags.filter(isOn).length;
-  return html`<section class="taste" aria-label="Choose what you like">
-    <h2>What sounds like you?</h2><p>Pick a few. The suggestions below change as you tap. You can edit these any time in your account.</p>
-    <div class="chip-row wrap">${tags.map(t => html`<${Chip} key=${t.id} on=${isOn(t)} onClick=${() => flip(t)}>${t.label}<//>`)}</div>
-    <button type="button" class="btn btn-primary" onClick=${onDone}>${chosen ? 'Done' : 'Not now'}</button></section>`;
-}
-
 // A For You section that explains itself when it has nothing to show.
 function Section({ title, sub, badge, events, cardProps, empty }) {
   if (events.length) return html`<${Rail} title=${title} sub=${sub} badge=${badge} events=${events} cardProps=${cardProps}/>`;
@@ -54,6 +42,7 @@ function Section({ title, sub, badge, events, cardProps, empty }) {
 export function ForYouPage() {
   const s = useStore();
   const near = useNear();
+  const day = useDaypart();
   const [filters, setF] = useState(() => remembered || emptyFilters());
   const change = next => { remembered = next; setF(next); };
   const clear = () => change(emptyFilters());
@@ -67,7 +56,8 @@ export function ForYouPage() {
   const dismissed = s.dismissed || [];
   // Filters narrow what can be suggested; what you saved and attended still shapes the order.
   const picks = recommend({ events:fit, history, prefs:s.prefs, dismissed });
-  const [picking, setPicking] = useState(!picks.hasTaste);
+  const [picking, setPicking] = useState(false);
+  const invite = needsTaste(s);
 
   const byId = new Map(all.map(e => [e.id, e]));
   const pickEvents = items => items.map(x => byId.get(x.id)).filter(Boolean);
@@ -85,23 +75,26 @@ export function ForYouPage() {
   const fits = `${fit.length} thing${fit.length===1?' fits':'s fit'}`;
 
   return html`<div class="page page-foryou">
-    <header class="hero hero-foryou"><span class="eyebrow">${filtering ? 'For you, filtered' : momentLabel()}</span>
-      <h1 class=${filtering ? 'headline-filtered' : ''}>${filtering ? summary : 'Find something worth showing up for'}</h1>
-      <p aria-live="polite">${filtering ? `${fits}. Every section below follows your filters.` : `${greeting()}${s.user ? ', '+s.user.name.split(' ')[0] : ''}. Not the usual places.`}</p>
+    <header class=${`hero hero-foryou ${filtering ? 'is-filtered' : ''}`}>
+      <img class="sky-art" src=${skyArt(day.part)} alt=""/>
+      <h1 class=${filtering ? 'headline-filtered' : ''}>${filtering ? summary : `${day.greeting}${s.user ? `${day.part === 'night' ? '' : ','} ${s.user.name.split(' ')[0]}` : ''}`}</h1>
+      <p aria-live="polite">${filtering ? `${fits}. Every section below follows your filters.` : 'Find something worth showing up for.'}</p>
+      ${invite && !filtering && html`<div class="sky-actions"><button type="button" class="sky-btn" onClick=${() => setPicking(true)}><${Icon} name="sparkles" size=${16}/>Tune this to you</button>
+        <button type="button" class="sky-skip" aria-label="Skip tuning For You" onClick=${skipTaste}>Skip</button></div>`}
     </header>
 
+    <${MapKey} filters=${filters} events=${base} onChange=${change}/>
     <${FilterBar} filters=${filters} events=${base} onChange=${change}/>
     <${ActiveFilters} filters=${filters} onChange=${change} onClear=${clear}/>
+    ${describeFilters(filters).length === 0 && html`<${PlanTeaser}/>`}
 
     ${noneFit ? html`<${Relax} filters=${filters} events=${base} onChange=${change} onClear=${clear}/>` : html`
       ${!filtering && html`<${Rail} title=${moment.title} sub=${moment.sub} events=${moment.events} cardProps=${place}/>`}
 
-      ${picking && !filtering && html`<${TastePicker} prefs=${s.prefs} events=${all} onDone=${() => setPicking(false)}/>`}
-
       <${Section} title="Suggested for you" sub="Based on what you picked, saved, planned and attended" events=${pickEvents(picks.forYou)} cardProps=${explained}
         empty=${picks.hasTaste
           ? html`<p>${filtering ? 'None of your usual kind fits these filters. The other sections may.' : 'Nothing new matches your taste right now. Save or try something below and this row picks it up.'}</p>`
-          : html`<p>Nothing to go on yet. Save or RSVP to anything, or choose what you like. We will not guess before then.</p>${!picking && !filtering && html`<button type="button" class="btn btn-secondary" onClick=${() => setPicking(true)}>Choose what you like</button>`}`}/>
+          : html`<p>Nothing to go on yet. Save or RSVP to anything, or choose what you like. We will not guess before then.</p><button type="button" class="btn btn-secondary" onClick=${() => setPicking(true)}>Choose what you like</button>`}/>
 
       ${s.prefs.openToNew !== false
         ? html`<${Section} title="Something different" sub="A step outside your usual, with something familiar to hold on to" events=${pickEvents(picks.nudge)} cardProps=${explained}
@@ -123,9 +116,10 @@ export function ForYouPage() {
           <li>No one pays to appear here. In this demo, your activity stays in this browser.</li>
         </ul>
         <div class="how-actions"><a class="btn btn-secondary btn-sm" href="#/account/preferences">Edit preferences</a>
-          ${!picking && !filtering && html`<button type="button" class="btn btn-ghost btn-sm" onClick=${() => { setPicking(true); setTimeout(() => document.querySelector('.taste')?.scrollIntoView({ block:'nearest' }), 60); }}>Pick what you like here</button>`}
+          <button type="button" class="btn btn-ghost btn-sm" onClick=${() => setPicking(true)}>Pick what you like here</button>
           ${dismissed.length > 0 && html`<button type="button" class="btn btn-ghost btn-sm" onClick=${() => { setState({ dismissed:[] }); toast('Hidden suggestions are back'); }}>Show ${dismissed.length} hidden again</button>`}</div>
       </details>`}
+    ${picking && html`<${TasteSheet} events=${all} onClose=${() => setPicking(false)}/>`}
   </div>`;
 }
 

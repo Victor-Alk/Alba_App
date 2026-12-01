@@ -7,6 +7,7 @@ import { CLUSTERS, NEEDS, offeredMap, momentOf } from './taxonomy.js';
 import { emptyFilters, applyFilters, describeFilters, facetCount, toggleTag, togglePill, pillRow, pickCount, summarise } from './filters.js';
 import { parseDate } from './format.js';
 import { Icon, Chip, Sheet, useMedia } from './ui.js';
+import { clusterOf, keyColour, KeyPin } from './mapkey.js';
 
 const flip = (list, v) => list.includes(v) ? list.filter(x => x !== v) : [...list, v];
 
@@ -22,9 +23,9 @@ function TagChips({ tags, draft, events, set }) {
 function Cluster({ cluster, open, onToggle, draft, events, set }) {
   const picked = cluster.tags.filter(t => draft.tags.includes(t.id)).length;
   const id = 'cluster-' + cluster.id;
-  return html`<div class=${`cluster ${open?'open':''}`}>
+  return html`<div class=${`cluster ${open?'open':''}`} style=${keyColour(cluster.id)}>
     <button type="button" class="cluster-head" aria-expanded=${open} aria-controls=${id} onClick=${onToggle}>
-      <span class="cluster-icon"><${Icon} name=${cluster.icon} size=${18}/></span>
+      <${KeyPin} cluster=${cluster}/>
       <span class="cluster-name"><b>${cluster.label}</b><small>${open ? cluster.hint : cluster.tags.map(t => t.label).join(', ')}</small></span>
       ${picked > 0 && html`<span class="cluster-picked">${picked}<span class="sr-only"> picked</span></span>`}
       <${Icon} name="right" size=${16} cls="cluster-chevron"/>
@@ -106,7 +107,7 @@ export function ActiveFilters({ filters, onChange, onClear, extra = [] }) {
   if (!items.length) return null;
   return html`<div class="active-filters" role="group" aria-label="Active filters">
     <span class="active-label">Showing</span>
-    ${items.map(c => html`<button type="button" key=${c.id} class="pill-x" aria-label=${'Remove filter: ' + c.label} onClick=${c.remove}>${c.label}<${Icon} name="close" size=${14}/></button>`)}
+    ${items.map(c => html`<button type="button" key=${c.id} class="pill-x" aria-label=${'Remove filter: ' + c.label} onClick=${c.remove}>${c.id.startsWith('tag-') && html`<${KeyPin} cluster=${clusterOf(c.id.slice(4))} size="sm"/>`}${c.label}<${Icon} name="close" size=${14}/></button>`)}
     <button type="button" class="link-btn" onClick=${onClear}>Clear all</button></div>`;
 }
 

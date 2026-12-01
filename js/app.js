@@ -1,7 +1,10 @@
 import { html, render, useEffect, useRef } from './lib.js';
 import { useRoute, parse } from './router.js';
 import { useStore, getEvent } from './store.js';
-import { Icon, Toaster, EmptyState } from './ui.js';
+import { Icon, Toaster, EmptyState, DemoNote } from './ui.js';
+import { PlanPage } from './features/plan.js';
+import { WeekendPage } from './features/weekend.js';
+import { OutingPage } from './features/outing.js';
 import { ExplorePage } from './pages/explore.js';
 import { ForYouPage, CollectionPage } from './pages/foryou.js';
 import { EventPage } from './pages/event.js';
@@ -20,7 +23,7 @@ history.scrollRestoration = 'manual';
 let here = parse().path;
 addEventListener('hashchange', () => { scrollMemory.set(here, scrollY); here = parse().path; });
 
-const TITLES = { '':'Explore', 'for-you':'For You', 'my-events':'My Events', places:'Places', account:'Account', notifications:'Notifications', organizer:'Organise', signin:'Sign in', terms:'Terms', scan:'Scan tickets', host:'Host', admin:'Admin' };
+const TITLES = { '':'Explore', 'for-you':'For You', 'my-events':'My Events', places:'Places', account:'Account', notifications:'Notifications', organizer:'Organise', signin:'Sign in', terms:'Terms', scan:'Scan tickets', plan:'Plan finder', weekend:'The Weekend Shortlist', outing:'Make a day of it', host:'Host', admin:'Admin' };
 function pageTitle({ parts }) {
   const [a = '', b] = parts;
   const name = a === 'event' ? getEvent(b)?.title : a === 'place' ? b?.replace(/-/g, ' ') : a === 'collection' ? b : TITLES[a];
@@ -32,6 +35,9 @@ function view({ parts, query }) {
   if (!a) return html`<${ExplorePage}/>`;
   if (a==='for-you') return html`<${ForYouPage}/>`;
   if (a==='my-events') return html`<${MyEventsPage}/>`;
+  if (a==='plan') return html`<${PlanPage} query=${query}/>`;
+  if (a==='weekend') return html`<${WeekendPage} query=${query}/>`;
+  if (a==='outing') return html`<${OutingPage} query=${query}/>`;
   if (a==='places') return html`<${PlacesPage} key=${query.q || ''} query=${query}/>`;
   if (a==='place') return html`<${PlacePage} key=${b} id=${b}/>`;
   if (a==='event') return html`<${EventPage} key=${b} id=${b}/>`;
@@ -73,7 +79,7 @@ function App() {
     </aside>
     <header class="topbar"><a href="#/" class="brand"><img src="./assets/wordmark.svg" alt="City Atlas" width="118"/></a>
       <div><a class="icon-btn" href="#/notifications" aria-label=${`Notifications, ${unread} unread`}><${Icon} name="bell"/>${unread>0 && html`<span class="count-dot">${unread}</span>`}</a><a class="icon-btn" href="#/account" aria-label="Account"><${Icon} name="user"/></a></div></header>
-    <main id="main" tabindex="-1"><div class="demo-banner">Demo preview. Events, hosts and tickets are made up. Places are real, from unchecked desk research. Anything you enter stays in this browser.</div>${view(route)}</main>
+    <main id="main" tabindex="-1"><${DemoNote}/>${view(route)}</main>
     <nav class="bottom-nav" aria-label="Main navigation">${links}${organizer}</nav>
     <${Toaster}/>
   </div>`;

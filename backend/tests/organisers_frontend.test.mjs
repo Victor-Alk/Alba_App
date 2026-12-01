@@ -98,7 +98,9 @@ test('publishing goes to review unless the organiser is trusted; only approved p
 test('changing the ticket link or payment details sends an approved event back to review', () => {
   const approved = { ...build(full()), reviewStatus: 'approved' };
   const save = (over, trusted) => build({ ...core.fromEvent(approved), ...over }, { existing: approved, mode: 'live', trusted });
-  assert.equal(save({ title: 'Typo fixed' }).reviewStatus, 'approved');
+  assert.equal(save({ capacity: '31' }).reviewStatus, 'approved');
+  assert.equal(save({ title: 'A different night' }).reviewStatus, 'pending_review');
+  assert.equal(save({ venue: 'Another room' }).reviewStatus, 'pending_review');
   assert.equal(save({ ticketUrl: 'https://example.com/new' }).reviewStatus, 'pending_review');
   assert.equal(save({ paymentDetails: 'Till 555555' }).reviewStatus, 'pending_review');
   assert.equal(save({ ticketUrl: 'https://example.com/new' }, true).reviewStatus, 'approved');
